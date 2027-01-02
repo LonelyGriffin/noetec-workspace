@@ -11,7 +11,7 @@ The formal normative document is `openspec/reference/content-addressed-blobs.md`
 ## Requirements
 
 ### Requirement: Whole-file object identity
-An object SHALL be the complete original byte sequence of one file, and version 1 SHALL use SHA-256. The logical identity is the ordered pair `(algorithm, hash)` where `algorithm` is `sha256` and `hash` is the full 64-character lowercase hexadecimal digest of the exact object bytes. Details: §1.
+An object SHALL be the complete original byte sequence of one file using SHA-256. The logical identity is `(algorithm, hash)` where `algorithm` is `sha256` and `hash` is the full 64-character lowercase hexadecimal digest of the exact object bytes. Details: §1.
 
 #### Scenario: Identity of a file
 - **GIVEN** a file
@@ -168,7 +168,7 @@ Objects SHALL be immutable: editing an attachment creates a new object and a new
 - **AND** the old object is unchanged
 
 ### Requirement: Indefinite retention
-Version 1 SHALL retain objects indefinitely, and current-state reachability alone MUST NOT be used to delete an object because historical transactions may still reference it. Details: §6.
+Objects SHALL be retained indefinitely, and current-state reachability alone MUST NOT be used to delete an object because historical transactions may still reference it. Details: §6.
 
 #### Scenario: Unreferenced in current state
 - **GIVEN** an object no longer referenced by the current state but referenced by history
@@ -184,14 +184,14 @@ Orphaned objects left by an interrupted publication MUST NOT be removed except u
 - **THEN** the object is retained
 
 ### Requirement: Out-of-scope storage features
-Chunking, pack files, destructive GC, and encryption-aware content hashing SHALL be outside version 1. Details: §6.
+Chunking, pack files, destructive GC, and encryption-aware content hashing SHALL be outside the current development contract. Details: §6.
 
 #### Scenario: Large file
-- **WHEN** a large file is stored in version 1
+- **WHEN** a large file is stored under the current development contract
 - **THEN** it is stored as one whole-file object without chunking
 
-### Requirement: Algorithm versioning
-A future hash algorithm or chunked representation SHALL require an explicit reference version or algorithm-specific contract. Readers MUST NOT infer the algorithm from hash length or silently accept a truncated digest. Details: §7.
+### Requirement: Algorithm identification
+Each reference SHALL identify its hash algorithm explicitly. A different hash algorithm or chunked representation SHALL require an algorithm-specific contract. Readers MUST NOT infer the algorithm from hash length or accept a truncated digest. Details: §7.
 
 #### Scenario: Truncated digest
 - **GIVEN** a reference with a shortened digest
@@ -199,7 +199,7 @@ A future hash algorithm or chunked representation SHALL require an explicit refe
 - **THEN** it is rejected and not accepted as another algorithm
 
 ### Requirement: Stored bytes are original bytes
-Version 1 SHALL store the original bytes without an application-mandated compression or encryption envelope; compression or encryption requires a separate encoding profile. Details: §7.
+Objects SHALL store the original bytes without an application-mandated compression or encryption envelope; compression or encryption requires a separate encoding profile. Details: §7.
 
 #### Scenario: Stored bytes
 - **WHEN** an object is stored

@@ -78,12 +78,13 @@ Transactions SHALL be JSON objects. Unknown members MUST be preserved in stored 
 - **THEN** the member is preserved in the signed bytes
 
 ### Requirement: Transaction envelope
-A transaction SHALL carry the logical envelope `format` (`noetec.transaction`), `version` (3), `stream`, `seq`, `txId`, `hlc`, `parents`, and `changes`. Unknown optional envelope fields SHALL be retained. Details: §3.
+A transaction SHALL carry `format` (`noetec.transaction`), `v` (`dev`), `stream`, `seq`, `txId`, `hlc`, `parents`, and `changes`. Unknown optional envelope fields SHALL be retained. Details: §3.
 
 #### Scenario: Envelope shape
 - **GIVEN** a transaction at seq 42
 - **WHEN** it is serialized
 - **THEN** it has the envelope members defined in reference §3
+- **AND** its `v` member is the string `dev`
 
 ### Requirement: Causal parents
 The first transaction of a stream SHALL reference no previous stream transaction. Later transactions MUST reference their own predecessor and MAY reference direct remote causal parents. Missing required parents SHALL leave the transaction pending and MUST NOT permit partial application. Details: §3.
@@ -204,7 +205,7 @@ An explicit structural resolution that keeps a block alive MUST cover every comp
 - **THEN** the retirement remains contested as a conflict
 
 ### Requirement: Permanent tombstone retention
-Tombstones and their bases SHALL be retained permanently in version 1. Details: §4, §13.
+Tombstones and their bases SHALL be retained permanently under the current development contract. Details: §4, §13.
 
 #### Scenario: Old tombstone
 - **GIVEN** a tombstone from long ago
@@ -319,12 +320,18 @@ Each built-in property schema SHALL declare one policy: `conflict` (preserve con
 - **THEN** stream ID, transaction ID, and change index break the tie
 
 ### Requirement: Policy must match schema
-A transaction's declared policy MUST match the identified schema. Schemas and their versions MUST be available to every applying reader. Conflicting or unknown required schema declarations SHALL make the change unsupported rather than letting a writer choose a different merge rule. Details: §6.
+A transaction's declared policy MUST match the identified schema. Complete schema and conversion-mapping declarations SHALL be available to every applying reader. Conflicting, incomplete, or unknown required declarations SHALL make the change unsupported. Details: §6.
 
 #### Scenario: Mismatched policy
 - **GIVEN** a change declares `LWW` for a property whose schema says `conflict`
 - **WHEN** it is validated
 - **THEN** the change is unsupported
+
+#### Scenario: Declarations differ without a revision number
+- **GIVEN** two readers whose required schema or conversion declarations differ
+- **WHEN** one reader evaluates a change requiring those declarations
+- **THEN** the difference is detected from the complete declarations rather than a numeric schema or mapping version
+- **AND** unsupported semantics are not applied partially
 
 ### Requirement: Initial values and clearing
 The initial version of a property, type, or content value SHALL have an empty base. Clearing a value SHALL be different from deleting its property or block. Details: §6.
@@ -412,8 +419,8 @@ Order between segments SHALL be established by stream identity plus contiguous s
 - **WHEN** a reader orders them
 - **THEN** it uses sequence ranges and not a previous-segment hash
 
-### Requirement: No cold repacking in version 1
-Cold repacking that changes sealed bytes is outside version 1 and requires a separate protocol; readers MUST NOT silently rewrite existing segments. Details: §8.
+### Requirement: No cold repacking
+Cold repacking that changes sealed bytes is outside the current development contract and requires a separate protocol; readers MUST NOT silently rewrite existing segments. Details: §8.
 
 #### Scenario: Reader and sealed bytes
 - **GIVEN** a sealed segment
@@ -678,21 +685,13 @@ A file-sync observer of `.sync` MUST use verified signed segments and transactio
 - **WHEN** the reader determines atomicity
 - **THEN** it relies on verified signed segments
 
-### Requirement: Full retention in version 1
-Version 1 SHALL retain the complete transaction history and all tombstones. Nothing authorizes history deletion; retention epochs, GC, rebootstrap horizons, and partial replication require a separate contract. Details: §13.
+### Requirement: Full retention
+The system SHALL retain the complete transaction history and all tombstones. Nothing authorizes history deletion; retention epochs, GC, rebootstrap horizons, and partial replication require a separate contract. Details: §13.
 
 #### Scenario: Old history
 - **GIVEN** old transactions
 - **WHEN** storage pressure exists
 - **THEN** history is not deleted under this contract
-
-### Requirement: No compatibility with sync v2
-Sync v3 SHALL be a new wire format with no migration from or compatibility with sync v2. Existing v2 history MUST NOT be translated or continued; older vaults, sessions, and local writer-state schemas are not migrated, and checkpoints are not part of version 1. Readers MUST NOT accept per-page sync v2 entries, entry-level signatures, or witness fields, and the formats MUST NOT be mixed in one stream. Details: §13.
-
-#### Scenario: v2 entry in stream
-- **GIVEN** a per-page v2 entry with witness fields
-- **WHEN** a reader meets it in a v3 stream
-- **THEN** the reader does not accept it
 
 ### Requirement: Conformance - value merge tests
 Tests MUST cover independent field edits, fast-forward, stale and concurrent values; explicit content resolution, exact-value equivalence, and descendants based on equivalent versions; repeated conflicts after a resolution with a different concurrent value; and merge commutativity, associativity, idempotence, and convergence. Details: §14.
@@ -738,3 +737,12 @@ Tests MUST cover cold bootstrap by full replay of the verified local journal wit
 - **GIVEN** a proposed server or P2P transport
 - **WHEN** implementation coverage is claimed
 - **THEN** it has its own conformance evidence
+
+### Requirement: Only the current development contract
+Readers and writers SHALL support only the current development contract. Other histories, sessions, or writer-state schemas MUST NOT be translated, migrated, mixed, or partially accepted; checkpoints are outside this contract. Details: §13.
+
+#### Scenario: Data outside the current contract
+- **GIVEN** data that does not satisfy the current development contract
+- **WHEN** a reader encounters it
+- **THEN** it is rejected as invalid or unsupported without legacy-version classification or migration
+- **AND** no part is combined with current-contract streams
