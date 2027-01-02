@@ -127,7 +127,7 @@ A transaction and its blob MAY arrive in either order. A missing but correctly r
 - **THEN** the attachment becomes available without rewriting history
 
 ### Requirement: Historical attachment objects survive reference deletion
-Deleting a current reference to an object SHALL NOT authorize deletion of historical objects in v1. Retention rules SHALL follow `content-addressed-blobs`.
+Deleting a current reference to an object SHALL NOT authorize deletion of historical objects. Retention rules SHALL follow `content-addressed-blobs`.
 
 #### Scenario: Reference removed
 - **GIVEN** an object referenced by current content and by history

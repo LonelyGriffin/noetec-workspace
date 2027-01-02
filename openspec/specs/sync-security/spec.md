@@ -39,7 +39,13 @@ The system SHALL apply only signed changes from authorized users and registered 
 - **THEN** the change is not applied
 
 ### Requirement: No unsigned or legacy acceptance mode
-The system MUST NOT provide an unsigned or legacy acceptance mode, and a valid signature alone MUST NOT authorize participation. Readers and writers are not required to accept earlier sync or security formats. Details: Status section; §1.
+The system MUST NOT provide an unsigned or legacy acceptance mode, and a valid signature alone MUST NOT authorize participation. Readers and writers SHALL accept only data satisfying the current development contract; all other data is invalid or unsupported without legacy-version classification, migration, or source modification. Details: Status section; §1.
+
+#### Scenario: Invalid or unsupported storage
+- **GIVEN** storage whose security data does not satisfy the current development contract
+- **WHEN** a reader attempts to open it
+- **THEN** it is rejected as invalid or unsupported without identifying a legacy format
+- **AND** its source files are not modified
 
 #### Scenario: Valid signature without authorization
 - **GIVEN** a segment with a valid signature from a key that is not an authorized current or accepted historical user key
@@ -73,7 +79,7 @@ While local state is retained, already applied transactions and cached monotonic
 - **THEN** the reader does not regress to the older state
 
 ### Requirement: No freshness guarantee
-This version SHALL NOT guarantee detection of unwitnessed truncation, whole-stream deletion, or consistent whole-folder rollback for a reader without prior local state or after deletion of its derived index. There are no witness fields, cross-stream freshness references, dangling-witness exclusions, or witness-derived page flags. Details: §8.
+The system SHALL NOT guarantee detection of unwitnessed truncation, whole-stream deletion, or consistent whole-folder rollback for a reader without prior local state or after deletion of its derived index. There are no witness fields, cross-stream freshness references, dangling-witness exclusions, or witness-derived page flags. Details: §8.
 
 #### Scenario: Whole-stream deletion
 - **GIVEN** a reader without prior local state for a stream
@@ -208,14 +214,14 @@ Individual transactions and blocks SHALL NOT carry separate signatures; one user
 - **THEN** no per-transaction signature is required
 
 ### Requirement: Seal signing input
-The seal signature SHALL be Ed25519 over `UTF8("noetec.segment.v3\0") || exact transaction prefix bytes`, never over a re-serialization of the seal object and never Unicode-normalized. Details: §4.2.
+The seal signature SHALL be Ed25519 over `UTF8("noetec.segment\0") || exact transaction prefix bytes`, never over a re-serialization of the seal object and never Unicode-normalized. Details: §4.2.
 
 #### Scenario: Signing input
 - **WHEN** a seal is created for a covered prefix
 - **THEN** the signed bytes are the domain-separator string followed by the exact covered prefix bytes
 
 ### Requirement: Seal binds covered bytes
-Stream identity, segment identity, active/sealed role, sequence range, and covered length SHALL be derived from the verified transactions, the directory, the file name, and the verified content, and MUST NOT be restated inside the seal. The content hash of sync transactions v3 is computed over the same byte string. Details: §4.2.
+Stream identity, segment identity, active/sealed role, sequence range, and covered length SHALL be derived from the verified transactions, the directory, the file name, and the verified content, and MUST NOT be restated inside the seal. The transaction content hash is computed over the same byte string. Details: §4.2.
 
 #### Scenario: Derived metadata
 - **WHEN** a reader verifies a seal
@@ -224,11 +230,12 @@ Stream identity, segment identity, active/sealed role, sequence range, and cover
 - **AND** sequence range and covered length come from the verified content
 
 ### Requirement: Stored seal envelope
-The stored seal SHALL be the envelope `{"kind":"seal","format":"noetec.segment-seal","version":3,"signature":"…"}` serialized with the shared canonical JSON codec: fixed known-member order, no whitespace, the shared escaping profile, and safe integers only. Details: §4.3.
+The stored seal SHALL be `{"kind":"seal","format":"noetec.segment-seal","v":"dev","signature":"…"}` with shared canonical JSON: fixed known-member order, no whitespace, shared escaping, and safe integers only. Details: §4.3.
 
 #### Scenario: Seal serialization
 - **WHEN** a seal is stored
-- **THEN** it has exactly the members kind, format, version, and signature in fixed order without whitespace
+- **THEN** it has exactly the members kind, format, v, and signature in fixed order without whitespace
+- **AND** v is the string `dev`
 
 ### Requirement: No Unicode normalization in signing path
 The signing path SHALL NOT apply NFC or any other Unicode normalization. Two stored segments differing only in the normalization form of user content are different histories, and a seal computed over one MUST NOT verify over the other. Details: §4.3.
@@ -239,12 +246,17 @@ The signing path SHALL NOT apply NFC or any other Unicode normalization. Two sto
 - **THEN** verification fails
 
 ### Requirement: User registry file
-`.sync/users.json` SHALL be one owner-signed JSON object containing format version, registry revision, parent revision, owner user ID, user records, and whole-file signature. The owner signs the whole registry and every user record. Details: §5.
+`.sync/users.json` SHALL be one owner-signed JSON object containing `v` equal to `dev`, registry revision, parent revision, owner user ID, user records, and whole-file signature. The owner signs the whole registry and every user record. Details: §5.
 
 #### Scenario: Registry signed by non-owner
 - **GIVEN** a `.sync/users.json` not verifying under the trusted owner key
 - **WHEN** a reader verifies it
 - **THEN** it is not accepted
+
+#### Scenario: Registry development marker
+- **WHEN** a user registry is encoded or decoded
+- **THEN** its `v` member is the string `dev`
+- **AND** any other marker is invalid or unsupported without migration
 
 ### Requirement: User record contents
 Each user record SHALL contain `userId`, display `name`, `publicKey`, `historicalKeys`, `permissions`, `updatedAt`, nullable `removedAt`, and a record signature. The owner record MUST exist and match the locally trusted owner key. Details: §5.
@@ -319,11 +331,16 @@ The concrete historical-boundary encoding is an open part of this contract and M
 - **THEN** the historical-boundary encoding has been fixed in this contract
 
 ### Requirement: Device registry file
-`.sync/devices/<userId>.json` SHALL be one user-signed JSON object per authorized user containing version, revision, parent, `userId`, device records, and whole-file signature. Details: §7.
+`.sync/devices/<userId>.json` SHALL be one user-signed JSON object per authorized user containing `v` equal to `dev`, revision, parent, `userId`, device records, and whole-file signature. Details: §7.
 
 #### Scenario: Registry signature
 - **WHEN** a device registry is verified
 - **THEN** it verifies under that user's authorized current key
+
+#### Scenario: Device registry development marker
+- **WHEN** a device registry is encoded or decoded
+- **THEN** its `v` member is the string `dev`
+- **AND** any other marker is invalid or unsupported without migration
 
 ### Requirement: Device record contents
 Each device record SHALL contain `deviceId`, display `name`, `addedAt`, `updatedAt`, nullable `removedAt`, and a record signature, and device IDs MUST be unique within that user. Details: §7.
